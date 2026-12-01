@@ -1,16 +1,35 @@
 {
     "configurations": [
         {
-            "name": "Linux",
-            "includePath": [
-                "${workspaceFolder}/**",
-                "${workspaceFolder}/vendor/s2sdk/**",
-                "${workspaceFolder}/vendor/**"
-            ],
-            "compilerPath": "/usr/bin/gcc",
             "cStandard": "c17",
+            "compilerPath": "C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/HostX64/x64/cl.exe",
             "cppStandard": "c++23",
-            "intelliSenseMode": "linux-gcc-x64"
+            "defines": [
+                "COMPILER_MSVC",
+                "COMPILER_MSVC64",
+                "WIN32",
+                "_WIN32",
+                "WINDOWS",
+                "_WINDOWS",
+                "CRT_SECURE_NO_WARNINGS",
+                "_CRT_SECURE_NO_WARNINGS",
+                "CRT_SECURE_NO_DEPRECATE",
+                "_CRT_SECURE_NO_DEPRECATE",
+                "CRT_NONSTDC_NO_DEPRECATE",
+                "_CRT_NONSTDC_NO_DEPRECATE",
+                "_MBCS",
+                "PLATFORM_64BITS",
+                "NDEBUG",
+                "_LIBCPP_STD_VER"
+            ],
+            "includePath": [
+                "${workspaceFolder}/vendor",
+                "${workspaceFolder}/vendor/s2sdk/src",
+                "${workspaceFolder}/build/.gens/protos/windows/x64/release/proto",
+                "${workspaceFolder}/vendor/s2sdk/protobufs/protobuf-3.21.8/src"
+            ],
+            "intelliSenseMode": "windows-msvc-x64",
+            "name": "xmake"
         }
     ],
     "version": 4

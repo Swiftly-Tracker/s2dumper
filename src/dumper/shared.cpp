@@ -19,7 +19,7 @@
  #include "shared.h"
 
  #include <map>
- #include <public/icvar.h>
+ #include <public/tier0/icvar.h>
  #include <set>
 
 extern std::set<std::string> g_sConvarNames;

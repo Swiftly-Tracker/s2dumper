@@ -117,7 +117,7 @@ bool IsStandardLayoutClass(SchemaClassInfoData_t* classData) {
         auto pClass = classData;
         int classesWithFields = 0;
         do {
-            classesWithFields += ((pClass->m_nSize > 1) || (pClass->m_nFieldCount != 0)) ? 1 : 0;
+            classesWithFields += ((pClass->m_nSizeOf > 1) || (pClass->m_nNumFields != 0)) ? 1 : 0;
 
             if (classesWithFields > 1) return false;
 
@@ -126,7 +126,7 @@ bool IsStandardLayoutClass(SchemaClassInfoData_t* classData) {
     }
 
     auto fields = classData->m_pFields;
-    auto fieldsCount = classData->m_nFieldCount;
+    auto fieldsCount = classData->m_nNumFields;
     for (uint16_t i = 0; i < fieldsCount; i++) {
         auto fieldType = fields[i].m_pType;
         if (fieldType->m_eTypeCategory == SchemaTypeCategory_t::SCHEMA_TYPE_DECLARED_CLASS) {
@@ -171,7 +171,7 @@ std::string ReadFieldType(CSchemaType* field)
         auto classInfo = field->ReinterpretAs<CSchemaType_DeclaredClass>()->m_pClassInfo;
         if (classInfo)
         {
-            return classInfo->m_pszName;
+            return classInfo->m_pName;
         }
         else
         {
@@ -180,7 +180,7 @@ std::string ReadFieldType(CSchemaType* field)
     }
     else if (field->IsA<CSchemaType_DeclaredEnum>())
     {
-        return field->ReinterpretAs<CSchemaType_DeclaredEnum>()->m_pEnumInfo->m_pszName;
+        return field->ReinterpretAs<CSchemaType_DeclaredEnum>()->m_pEnumInfo->m_pName;
     }
     else if (field->IsA<CSchemaType_Ptr>())
     {
@@ -204,14 +204,14 @@ std::string ReadFieldType(CSchemaType* field)
 
 void FindChainer(bool& has_chainer, int& chainer_offset, CSchemaClassInfo* classInfo)
 {
-    for (int i = 0; i < classInfo->m_nBaseClassCount; i++)
+    for (int i = 0; i < classInfo->m_nNumBaseClasses; i++)
     {
         auto baseClass = classInfo->m_pBaseClasses[i].m_pClass;
         if (baseClass)
         {
-            for (int j = 0; j < baseClass->m_nFieldCount; j++)
+            for (int j = 0; j < baseClass->m_nNumFields; j++)
             {
-                if (baseClass->m_pFields[j].m_pszName == std::string("__m_pChainEntity"))
+                if (baseClass->m_pFields[j].m_pName == std::string("__m_pChainEntity"))
                 {
                     has_chainer = true;
                     chainer_offset = baseClass->m_pFields[j].m_nSingleInheritanceOffset;
@@ -224,7 +224,7 @@ void FindChainer(bool& has_chainer, int& chainer_offset, CSchemaClassInfo* class
 
     if (!has_chainer)
     {
-        for (int i = 0; i < classInfo->m_nBaseClassCount; i++)
+        for (int i = 0; i < classInfo->m_nNumBaseClasses; i++)
         {
             auto baseClass = classInfo->m_pBaseClasses[i].m_pClass;
             if (baseClass)
@@ -239,8 +239,8 @@ void FindChainer(bool& has_chainer, int& chainer_offset, CSchemaClassInfo* class
 void CollectField(const SchemaClassFieldData_t& field, uint32_t classHash, ClassData& classData)
 {
     FieldData data;
-    data.name = field.m_pszName;
-    data.nameHash = ((uint64_t)(classHash) << 32 | hash_32_fnv1a_const(field.m_pszName));
+    data.name = field.m_pName;
+    data.nameHash = ((uint64_t)(classHash) << 32 | hash_32_fnv1a_const(field.m_pName));
     auto networkIt = g_NetworkedFields.find(data.nameHash);
     if (networkIt != g_NetworkedFields.end())
         data.network = networkIt->second;
@@ -338,22 +338,22 @@ void CollectClass(CSchemaType_DeclaredClass* declClass)
     if (!classInfo) return;
 
     ClassData data;
-    data.name = classInfo->m_pszName;
-    data.nameHash = hash_32_fnv1a_const(classInfo->m_pszName);
+    data.name = classInfo->m_pName;
+    data.nameHash = hash_32_fnv1a_const(classInfo->m_pName);
     data.isStruct = IsStandardLayoutClass(classInfo);
-    data.project = classInfo->m_pszProjectName ? classInfo->m_pszProjectName : "default";
-    data.alignment = classInfo->m_nAlignment;
-    data.size = classInfo->m_nSize;
-    data.fieldsCount = classInfo->m_nFieldCount;
+    data.project = classInfo->m_pProjectName ? classInfo->m_pProjectName : "default";
+    data.alignment = classInfo->m_nAlignOf;
+    data.size = classInfo->m_nSizeOf;
+    data.fieldsCount = classInfo->m_nNumFields;
 
-    for (int i = 0; i < classInfo->m_nBaseClassCount; i++)
-        data.baseClasses.push_back(classInfo->m_pBaseClasses[i].m_pClass->m_pszName);
+    for (int i = 0; i < classInfo->m_nNumBaseClasses; i++)
+        data.baseClasses.push_back(classInfo->m_pBaseClasses[i].m_pClass->m_pName);
 
     bool hasChainer = false;
     int chainerOffset = 0;
-    for (int i = 0; i < classInfo->m_nFieldCount; i++)
+    for (int i = 0; i < classInfo->m_nNumFields; i++)
     {
-        if (classInfo->m_pFields[i].m_pszName == std::string("__m_pChainEntity"))
+        if (classInfo->m_pFields[i].m_pName == std::string("__m_pChainEntity"))
         {
             hasChainer = true;
             chainerOffset = classInfo->m_pFields[i].m_nSingleInheritanceOffset;
@@ -364,7 +364,7 @@ void CollectClass(CSchemaType_DeclaredClass* declClass)
         FindChainer(hasChainer, chainerOffset, classInfo);
     data.hasChainer = hasChainer;
 
-    for (int i = 0; i < classInfo->m_nFieldCount; i++)
+    for (int i = 0; i < classInfo->m_nNumFields; i++)
         CollectField(classInfo->m_pFields[i], data.nameHash, data);
 
     g_ClassData.push_back(std::move(data));
@@ -375,16 +375,16 @@ void CollectEnum(CSchemaType_DeclaredEnum* declEnum)
     auto enumInfo = declEnum->m_pEnumInfo;
 
     EnumData data;
-    data.name = enumInfo->m_pszName;
-    data.project = enumInfo->m_pszProjectName ? enumInfo->m_pszProjectName : "default";
-    data.alignment = enumInfo->m_nAlignment;
-    data.size = enumInfo->m_nSize;
-    data.fieldsCount = enumInfo->m_nEnumeratorCount;
+    data.name = enumInfo->m_pName;
+    data.project = enumInfo->m_pProjectName ? enumInfo->m_pProjectName : "default";
+    data.alignment = enumInfo->m_nAlignOf;
+    data.size = enumInfo->m_nSizeOf;
+    data.fieldsCount = enumInfo->m_nNumEnumerators;
 
-    for (int i = 0; i < enumInfo->m_nEnumeratorCount; i++)
+    for (int i = 0; i < enumInfo->m_nNumEnumerators; i++)
     {
         auto& enumerator = enumInfo->m_pEnumerators[i];
-        data.fields.push_back({enumerator.m_pszName, enumerator.m_nValue});
+        data.fields.push_back({enumerator.m_pName, enumerator.m_nValue});
     }
 
     g_EnumData.push_back(std::move(data));
@@ -402,15 +402,15 @@ void CollectNetworkedFields()
         FOR_EACH_VEC(classInfo->m_Fields, j)
         {
             auto fieldInfo = classInfo->m_Fields[j];
-            uint64_t fieldHash = ((uint64_t)(classHash) << 32 | hash_32_fnv1a_const(fieldInfo->m_pszFieldName.Get()));
+            uint64_t fieldHash = ((uint64_t)(classHash) << 32 | hash_32_fnv1a_const(fieldInfo->m_pszFieldName));
 
             NetworkData network;
-            network.serializer = SafeString(fieldInfo->m_NetworkSerializer.Get());
-            network.encoder = SafeString(fieldInfo->m_NetworkEncoder.Get());
+            network.serializer = SafeString(fieldInfo->m_NetworkSerializer);
+            network.encoder = SafeString(fieldInfo->m_NetworkEncoder);
             if (fieldInfo->m_NetworkSendProxyRecipientsFilter)
-                network.sendProxyRecipientsFilter = SafeString(fieldInfo->m_NetworkSendProxyRecipientsFilter->m_FilterName.Get());
+                network.sendProxyRecipientsFilter = SafeString(fieldInfo->m_NetworkSendProxyRecipientsFilter->m_FilterName);
             if (fieldInfo->m_NetworkChangePointerCallback)
-                network.changePointerCallback = SafeString(fieldInfo->m_NetworkChangePointerCallback->m_CallbackName.Get());
+                network.changePointerCallback = SafeString(fieldInfo->m_NetworkChangePointerCallback->m_CallbackName);
             FOR_EACH_VEC(fieldInfo->m_NetworkChangeCb, k)
             {
                 network.changeCallbacks.push_back(SafeString(fieldInfo->m_NetworkChangeCb[k].Get()));
@@ -435,7 +435,7 @@ void CollectClassesAndEnums()
 {
     CSchemaSystem* schemaSystem = (CSchemaSystem*)app.GetSchemaSystem();
 
-    auto globalTypeScope = schemaSystem->GlobalTypeScope();
+    auto globalTypeScope = (CSchemaSystemTypeScope*)schemaSystem->GlobalTypeScope();
 
     FOR_EACH_MAP(globalTypeScope->m_DeclaredClasses.m_Map, iter)
     {

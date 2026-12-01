@@ -28,10 +28,12 @@
 #include "module.h"
 
 #include "public/schemasystem/schemasystem.h"
+#include "public/schemasystem/atomictypes.h"
 #include "public/entity2/entitysystem.h"
 #include "public/entity2/entityclass.h"
-#include "public/eiface.h"
+#include "public/tier0/icvar.h"
 #include "public/tier0/interface.h"
+#include "public/networksystem/inetworkserializer.h"
 
 class Application : public CTier0AppSystem<IAppSystem>
 {

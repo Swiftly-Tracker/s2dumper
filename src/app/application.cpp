@@ -21,22 +21,25 @@
 
 #include <s2binlib/s2binlib.h>
 
+#include <filesystem>
 #include <map>
 #include <set>
-#include <filesystem>
 
-#include "public/tier1/utldict.h"
-#include "public/entity2/entityclass.h"
 #include "../dumper/shared.h"
+#include "public/entity2/entityclass.h"
+#include "public/tier0/utldict.h"
 
-typedef uint8_t(*InstallSchemaBindingsFn)(const char*, void*);
+typedef uint8_t (*InstallSchemaBindingsFn)(const char*, void*);
 
 std::map<std::string, IAppSystem*> g_mInitializedInterfaces;
 
+ISchemaSystem* g_pSchemaSystem = nullptr;
+void ReconnectInterface(CreateInterfaceFn, const char*) {}
+
 struct InitGameModule
 {
-    const char *m_szModuleName;
-    const char *m_szInterfaceName;
+    const char* m_szModuleName;
+    const char* m_szInterfaceName;
     bool m_bInit = true;
 };
 
@@ -75,8 +78,10 @@ void* RawFactory(const char* name, int* returnCode)
 {
     InterfaceQueried(name);
     auto module = app.FindModuleIFace(name);
-    if(!module) module = &app;
-    if(returnCode) *returnCode = 0;
+    if (!module)
+        module = &app;
+    if (returnCode)
+        *returnCode = 0;
 
     return module;
 }
@@ -84,22 +89,31 @@ void* RawFactory(const char* name, int* returnCode)
 void* FullFactory(const char* name, int* returnCode)
 {
     InterfaceQueried(name);
-  
+
     std::string ifaceName = name;
     void* returnIface = nullptr;
-    if(ifaceName == CVAR_INTERFACE_VERSION) {
+    if (ifaceName == CVAR_INTERFACE_VERSION)
+    {
         returnIface = g_pCVar;
-    } else if(ifaceName == SCHEMASYSTEM_INTERFACE_VERSION) {
+    }
+    else if (ifaceName == SCHEMASYSTEM_INTERFACE_VERSION)
+    {
         returnIface = g_pSchemaSystem;
-    } else if(ifaceName == APPLICATION_INTERFACE_VERSION) {
+    }
+    else if (ifaceName == APPLICATION_INTERFACE_VERSION)
+    {
         returnIface = &app;
-    } else {
-        if(g_mInitializedInterfaces.contains(ifaceName)) {
+    }
+    else
+    {
+        if (g_mInitializedInterfaces.contains(ifaceName))
+        {
             returnIface = g_mInitializedInterfaces[ifaceName];
         }
     }
 
-    if(returnCode) {
+    if (returnCode)
+    {
         *returnCode = returnIface != nullptr ? 0 : 1;
     }
 
@@ -108,14 +122,14 @@ void* FullFactory(const char* name, int* returnCode)
 
 void SetConVarValue(ICvar* icvar, ConVarRef ref)
 {
-	ConVarRefAbstract cvar(ref);
-	if (!cvar.IsConVarDataValid())
-		return;
+    ConVarRefAbstract cvar(ref);
+    if (!cvar.IsConVarDataValid())
+        return;
 
-	if (!strcmp("r_dopixelvisibility", cvar.GetName()))
-	{
-		cvar.SetBool(false);
-	}
+    if (!strcmp("r_dopixelvisibility", cvar.GetName()))
+    {
+        cvar.SetBool(false);
+    }
 }
 
 VFunctionHook SetConvarValueHook;
@@ -129,7 +143,7 @@ void Application::Initialize(std::string outputPath, std::string game)
     LoadModules();
 
     auto tier0It = m_mModules.find("tier0");
-    if(tier0It == m_mModules.end())
+    if (tier0It == m_mModules.end())
         return;
 
     auto tier0Factory = tier0It->second->m_pCreateInterface;
@@ -152,9 +166,7 @@ void Application::Initialize(std::string outputPath, std::string game)
     (void)GetCodeGenDatabase();
 }
 
-void Application::Shutdown()
-{
-}
+void Application::Shutdown() {}
 
 std::vector<std::string> FetchFileNamesFromDirectory(const std::string& directoryPath)
 {
@@ -164,21 +176,25 @@ std::vector<std::string> FetchFileNamesFromDirectory(const std::string& director
         if (entry.is_directory())
         {
             std::vector<std::string> fls = FetchFileNamesFromDirectory(entry.path().string());
-            for (auto fl : fls) fileNames.push_back(fl);
-        } else {
+            for (auto fl : fls)
+                fileNames.push_back(fl);
+        }
+        else
+        {
             fileNames.push_back(std::filesystem::absolute(entry.path()).string());
         }
     }
     return fileNames;
 }
 
-std::string NormalizeModuleName(std::string filename) {
-	if (auto dot = filename.find('.'); dot != std::string::npos)
-		filename = filename.substr(0, dot);
+std::string NormalizeModuleName(std::string filename)
+{
+    if (auto dot = filename.find('.'); dot != std::string::npos)
+        filename = filename.substr(0, dot);
 
-	if (filename.find("lib") == 0)
-		filename = filename.substr(3);
-	
+    if (filename.find("lib") == 0)
+        filename = filename.substr(3);
+
     return filename;
 }
 
@@ -191,10 +207,11 @@ void Application::LoadModules()
         if (filePath.extension().string() == WIN_LIN(".dll", ".so"))
         {
             auto moduleName = NormalizeModuleName(filePath.filename().string());
-            if(m_mModules.contains(moduleName))
+            if (m_mModules.contains(moduleName))
                 continue;
 
-            if(moduleName == "met" || moduleName == "pet" || moduleName == "cs2_item_editor" || moduleName == "cs2_workshop_manager") continue;
+            if (moduleName == "met" || moduleName == "pet" || moduleName == "cs2_item_editor" || moduleName == "cs2_workshop_manager")
+                continue;
 
             Binary* binary = new Binary(file);
             auto factory = binary->GetFactory();
@@ -218,15 +235,16 @@ CSchemaSystem* Application::GetSchemaSystem()
         return nullptr;
 
     static auto schemaSystem = (CSchemaSystem*)(module->second->m_pCreateInterface(SCHEMASYSTEM_INTERFACE_VERSION, nullptr));
-    if(!schemaSystem) return nullptr;
+    if (!schemaSystem)
+        return nullptr;
 
-    if(!g_bSchemaBindingsInstalled)
+    if (!g_bSchemaBindingsInstalled)
     {
         g_bSchemaBindingsInstalled = true;
-        for(auto& [name, mod] : m_mModules)
+        for (auto& [name, mod] : m_mModules)
         {
             auto installBindings = (InstallSchemaBindingsFn)(mod->m_pBinary->GetExport("InstallSchemaBindings"));
-            if(installBindings)
+            if (installBindings)
             {
                 printf("Installing schema bindings for module: %s\n", name.c_str());
                 installBindings(SCHEMASYSTEM_INTERFACE_VERSION, schemaSystem);
@@ -249,7 +267,8 @@ void* EntitySystemConstructor(void* entitySystem)
 CNetworkSerializerCodeGenDatabase* Application::GetCodeGenDatabase()
 {
     static CNetworkSerializerCodeGenDatabase* codeGenDatabase = nullptr;
-    if(codeGenDatabase) return codeGenDatabase;
+    if (codeGenDatabase)
+        return codeGenDatabase;
 
     auto iServer = m_mModules.find("server");
     auto iTier0 = m_mModules.find("tier0");
@@ -260,14 +279,14 @@ CNetworkSerializerCodeGenDatabase* Application::GetCodeGenDatabase()
     auto tier0Factory = iTier0->second->m_pCreateInterface;
 
     IAppSystem* serverIface = (IAppSystem*)serverFactory(SOURCE2SERVER_INTERFACE_VERSION, nullptr);
-    if(serverIface)
+    if (serverIface)
     {
         InitModule("server", serverIface, SOURCE2SERVER_INTERFACE_VERSION, RawFactory, false);
 
         void* CBaseEntityVTable = nullptr;
         s2binlib_find_vtable("server", "CBaseEntity", &CBaseEntityVTable);
 
-        CNetworkSerializerClassInfo* classInfo = reinterpret_cast<CNetworkSerializerClassInfo*(*)()>(((void**)CBaseEntityVTable)[0])();
+        CNetworkSerializerClassInfo* classInfo = reinterpret_cast<CNetworkSerializerClassInfo* (*)()>(((void**)CBaseEntityVTable)[0])();
         codeGenDatabase = classInfo->m_pDatabase;
 
         void* entitySystemConstructor = nullptr;
@@ -279,25 +298,26 @@ CNetworkSerializerCodeGenDatabase* Application::GetCodeGenDatabase()
         void* serverToolsInfo = nullptr;
         s2binlib_find_vtable("server", "CServerToolsInfo", &serverToolsInfo);
 
-        (void)reinterpret_cast<void*(*)()>(((void**)serverToolsInfo)[3])();
+        (void)reinterpret_cast<void* (*)()>(((void**)serverToolsInfo)[3])();
     }
 
-    if(g_pSchemaSystem)
+    if (g_pSchemaSystem)
     {
         InitModule("schemasystem", g_pSchemaSystem, SCHEMASYSTEM_INTERFACE_VERSION, FullFactory, true);
     }
 
     PopulateConStuff("server");
 
-    for(int i = 0; i < sizeof(gs_GameModules) / sizeof(gs_GameModules[0]); i++)
+    for (int i = 0; i < sizeof(gs_GameModules) / sizeof(gs_GameModules[0]); i++)
     {
         auto& module = gs_GameModules[i];
         IAppSystem* appSystem = (IAppSystem*)FindModuleIFace(module.m_szInterfaceName);
-        if(!appSystem) continue;
+        if (!appSystem)
+            continue;
 
         g_mInitializedInterfaces[module.m_szInterfaceName] = appSystem;
         InitModule(module.m_szModuleName, appSystem, module.m_szInterfaceName, FullFactory, module.m_bInit);
-        
+
         PopulateConStuff(module.m_szModuleName);
     }
 
@@ -307,12 +327,13 @@ CNetworkSerializerCodeGenDatabase* Application::GetCodeGenDatabase()
 void* Application::FindModuleIFace(const char* name)
 {
     int rc = 0;
-    for(auto& [modName, mod] : m_mModules)
+    for (auto& [modName, mod] : m_mModules)
     {
-        if(mod->m_pCreateInterface)
+        if (mod->m_pCreateInterface)
         {
             void* iface = mod->m_pCreateInterface(name, &rc);
-            if(iface) return iface;
+            if (iface)
+                return iface;
         }
     }
     return nullptr;
@@ -321,7 +342,8 @@ void* Application::FindModuleIFace(const char* name)
 void Application::InitModule(std::string name, IAppSystem* system, const char* interfaceName, CreateIFace factory, bool shouldInit)
 {
     system->Connect(factory);
-    if(shouldInit) {
+    if (shouldInit)
+    {
         system->Init();
     }
 
@@ -336,7 +358,8 @@ CEntitySystem* Application::GetEntitySystem()
 GameModule* Application::GetGameModule(std::string name)
 {
     auto it = m_mModules.find(name);
-    if (it != m_mModules.end()) {
+    if (it != m_mModules.end())
+    {
         return it->second;
     }
     return nullptr;

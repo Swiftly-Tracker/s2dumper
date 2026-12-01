@@ -25,6 +25,7 @@
 
 extern Application app;
 extern std::map<fieldtype_t, std::string> g_mFieldTypes;
+extern std::map<SpawnKeyType_t, std::string> g_mSpawnKeyTypes;
 
 std::set<std::string> g_ThinkFunctionNames;
 std::set<std::string> g_ProcessedClassNames;
@@ -233,7 +234,7 @@ void CollectClassMembers(CSchemaType_DeclaredClass* declaredClass)
 
     auto& metadata = g_EntityClassMetadata[className];
 
-    auto dataMap = classInfo->m_pDataDescMap;
+    auto dataMap = classInfo->m_pDataDesc;
     if (!dataMap)
         return;
 
@@ -252,7 +253,7 @@ void CollectClassMembers(CSchemaType_DeclaredClass* declaredClass)
             std::string externalName = (desc.externalName && desc.externalName[0]) ? desc.externalName : "";
 
             MemberData memberData;
-            memberData.type = g_mFieldTypes[desc.fieldType];
+            memberData.type = g_mSpawnKeyTypes[desc.fieldType];
             memberData.name = externalName;
             memberData.schemaName = fieldName;
 
@@ -261,7 +262,7 @@ void CollectClassMembers(CSchemaType_DeclaredClass* declaredClass)
     }
 
     {
-        auto field_size = classInfo->m_nFieldCount;
+        auto field_size = classInfo->m_nNumFields;
         auto fields = classInfo->m_pFields;
 
         for (int i = 0; i < field_size; i++)
@@ -270,7 +271,7 @@ void CollectClassMembers(CSchemaType_DeclaredClass* declaredClass)
             if(fieldType == "CEntityIOOutput")
             {
                 OutputData outputData;
-                outputData.schema_name = fields[i].m_pszName;
+                outputData.schema_name = fields[i].m_pName;
                 outputData.name = outputData.schema_name.substr(2);
                 metadata.outputs.push_back(outputData);
             }
@@ -282,7 +283,7 @@ void CollectClassesMembers()
 {
     CSchemaSystem *schemaSystem = (CSchemaSystem *)app.GetSchemaSystem();
 
-    auto globalTypeScope = schemaSystem->GlobalTypeScope();
+    auto globalTypeScope = (CSchemaSystemTypeScope*)schemaSystem->GlobalTypeScope();
 
     FOR_EACH_MAP(globalTypeScope->m_DeclaredClasses.m_Map, iter)
     {

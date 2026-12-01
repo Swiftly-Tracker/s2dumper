@@ -9,3 +9,4 @@ build/
 build.ps1
 schema_install/
 output/
+compile_commands.json

@@ -17,7 +17,7 @@
  ************************************************************************************************/
 
 #include "shared.h"
-#include <public/icvar.h>
+#include <public/tier0/icvar.h>
 
 #include <s2binlib/s2binlib.h>
 #include "../hooks/vfunction.h"
